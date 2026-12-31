@@ -1,0 +1,24 @@
+# Copy this file to .github/workflows/flaky-tests.yml in your repository.
+name: Flaky tests
+
+on:
+  schedule:
+    - cron: "17 2 * * *" # every night at 02:17 UTC
+  workflow_dispatch: # adds a "Run workflow" button
+
+permissions:
+  contents: read
+
+jobs:
+  seedflake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: AviK0928/seedflake@v0.3.0
+        with:
+          runs: 20
+          workers: 1 # the server tests use fixed ports
