@@ -6,23 +6,24 @@ import (
 	"net"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/AviK0928/RedisGo/internal/engine"
 	"github.com/AviK0928/RedisGo/internal/resp"
 )
 
-func startServer(t testing.TB, addr string) *engine.Engine {
+// startServer starts a server on a free port and returns its address.
+func startServer(t testing.TB) string {
 	t.Helper()
 
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
-	eng := engine.New(engine.DefaultConfig())
-	go ListenTCP(ctx, eng, addr)
-	time.Sleep(100 * time.Millisecond) // let the listener bind
-
-	return eng
+	go Serve(ctx, engine.New(engine.DefaultConfig()), ln)
+	return ln.Addr().String()
 }
 
 // Pipelining means a client may send many commands without waiting for the
@@ -30,9 +31,9 @@ func startServer(t testing.TB, addr string) *engine.Engine {
 // consumes whatever is already buffered rather than one command per round
 // trip, but that is worth proving rather than assuming.
 func TestPipelining(t *testing.T) {
-	startServer(t, "127.0.0.1:16380")
+	addr := startServer(t)
 
-	conn, err := net.Dial("tcp", "127.0.0.1:16380")
+	conn, err := net.Dial("tcp", addr)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -93,10 +94,10 @@ func TestPipelining(t *testing.T) {
 // saving, which is why both sides have to batch: the client flushes once per
 // batch, and the server holds its replies while more commands are pending.
 func BenchmarkPipelineVsSequential(b *testing.B) {
-	startServer(b, "127.0.0.1:16381")
+	addr := startServer(b)
 
 	b.Run("sequential", func(b *testing.B) {
-		conn, err := net.Dial("tcp", "127.0.0.1:16381")
+		conn, err := net.Dial("tcp", addr)
 		if err != nil {
 			b.Fatalf("dial: %v", err)
 		}
@@ -116,7 +117,7 @@ func BenchmarkPipelineVsSequential(b *testing.B) {
 
 	for _, depth := range []int{10, 100} {
 		b.Run(fmt.Sprintf("pipelined-%d", depth), func(b *testing.B) {
-			conn, err := net.Dial("tcp", "127.0.0.1:16381")
+			conn, err := net.Dial("tcp", addr)
 			if err != nil {
 				b.Fatalf("dial: %v", err)
 			}

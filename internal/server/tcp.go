@@ -20,7 +20,12 @@ func ListenTCP(ctx context.Context, e *engine.Engine, addr string) error {
 	if err != nil {
 		return err
 	}
-	log.Printf("tcp listening on %s", addr)
+	return Serve(ctx, e, ln)
+}
+
+// Serve accepts connections on ln until the context is cancelled.
+func Serve(ctx context.Context, e *engine.Engine, ln net.Listener) error {
+	log.Printf("tcp listening on %s", ln.Addr())
 
 	go func() {
 		<-ctx.Done()
