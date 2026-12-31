@@ -21,4 +21,3 @@ jobs:
       - uses: AviK0928/seedflake@v0.3.0
         with:
           runs: 20
-          workers: 1
